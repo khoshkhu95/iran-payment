@@ -30,4 +30,15 @@ class InvalidPaymentException extends IranPaymentException
     {
         return new self(sprintf('تراکنش [%s] یافت نشد.', $identifier));
     }
+
+    /**
+     * مبلغ سبد برای این درگاه مجاز نیست (کمتر از حداقل یا بیشتر از حداکثر).
+     */
+    public static function amountNotAllowed(?string $reason = null): self
+    {
+        $exception = new self($reason ?: 'مبلغ سبد برای درگاه انتخاب‌شده مجاز نیست.');
+        $exception->userMessage = $reason ?: 'مبلغ سبد برای درگاه انتخاب‌شده مجاز نیست.';
+
+        return $exception;
+    }
 }

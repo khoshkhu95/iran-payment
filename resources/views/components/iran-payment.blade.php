@@ -171,11 +171,30 @@
         }
 
         .ipx-title {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
             font-size: 14px;
             font-weight: 700;
-            white-space: nowrap;
+        }
+
+        .ipx-title > span:first-child {
             overflow: hidden;
             text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ipx-tag {
+            flex: 0 0 auto;
+            font-size: 9.5px;
+            font-style: normal;
+            font-weight: 700;
+            color: var(--ipx-brand);
+            background: color-mix(in srgb, var(--ipx-brand) 12%, var(--ipx-bg));
+            border: 1px solid color-mix(in srgb, var(--ipx-brand) 28%, transparent);
+            border-radius: 999px;
+            padding: 1px 6px;
         }
 
         .ipx-desc {
@@ -184,6 +203,48 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+        }
+
+        .ipx-desc.is-warn {
+            color: #b45309;
+            white-space: normal;
+            line-height: 1.5;
+        }
+
+        .ipx-price {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 2px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--ipx-text);
+            white-space: nowrap;
+        }
+
+        .ipx-price small {
+            font-size: 10px;
+            font-weight: 500;
+            color: var(--ipx-muted);
+        }
+
+        .ipx-months {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--ipx-brand);
+            background: color-mix(in srgb, var(--ipx-brand) 12%, var(--ipx-bg));
+            border-radius: 999px;
+            padding: 1px 6px;
+        }
+
+        .ipx-card.is-disabled {
+            cursor: not-allowed;
+            opacity: .6;
+        }
+
+        .ipx-card.is-disabled:hover {
+            border-color: var(--ipx-border);
+            transform: none;
         }
 
         .ipx-check {
@@ -313,6 +374,10 @@
             <input type="hidden" name="order_id" value="{{ $orderId }}">
         @endif
 
+        @if ($installments)
+            <input type="hidden" name="months" value="{{ $installments }}">
+        @endif
+
         <div class="ipx-head">
             <div>
                 <span class="ipx-head-title">درگاه پرداخت را انتخاب کنید</span>
@@ -321,7 +386,7 @@
 
             @if ($showAmount)
                 <div class="ipx-amount">
-                    {{ \Taha20\IranPayment\Support\Persian::digits(number_format(\Taha20\IranPayment\Support\Amount::toToman($amountInRial))) }}
+                    <span data-ipx-total>{{ $amountText }}</span>
                     <small>تومان</small>
                 </div>
             @endif
@@ -338,12 +403,18 @@
         @else
             <div class="ipx-grid" role="radiogroup" aria-label="انتخاب درگاه پرداخت">
                 @foreach ($gateways as $name => $item)
-                    <label class="ipx-card" style="--ipx-brand: {{ $item['color'] ?: '#6366f1' }}">
+                    <label
+                        class="ipx-card @if (! $item['available']) is-disabled @endif"
+                        style="--ipx-brand: {{ $item['color'] ?: '#6366f1' }}"
+                        data-ipx-card
+                        data-ipx-payable="{{ $item['payable'] }}"
+                    >
                         <input
                             type="radio"
                             name="gateway"
                             value="{{ $name }}"
                             @checked($name === $selectedGateway)
+                            @disabled(! $item['available'])
                             required
                         >
 
@@ -356,9 +427,27 @@
                         </span>
 
                         <span class="ipx-body">
-                            <span class="ipx-title">{{ $item['title'] }}</span>
-                            @if (! empty($item['description']))
+                            <span class="ipx-title">
+                                <span>{{ $item['title'] }}</span>
+                                @if ($item['type'] === 'credit')
+                                    <em class="ipx-tag">اعتباری</em>
+                                @endif
+                            </span>
+
+                            @if (! $item['available'])
+                                <span class="ipx-desc is-warn">{{ $item['unavailable_reason'] }}</span>
+                            @elseif (! empty($item['description']))
                                 <span class="ipx-desc">{{ $item['description'] }}</span>
+                            @endif
+
+                            @if ($item['available'] && ($item['fee'] !== 0 || $item['type'] === 'credit'))
+                                <span class="ipx-price">
+                                    {{ $item['payable_text'] }}
+                                    <small>تومان</small>
+                                    @if ($item['months'])
+                                        <span class="ipx-months">{{ \Taha20\IranPayment\Support\Persian::digits((string) $item['months']) }} ماه</span>
+                                    @endif
+                                </span>
                             @endif
                         </span>
 
@@ -388,19 +477,64 @@
 
 @once
     <script>
-        document.addEventListener('submit', function (event) {
-            var form = event.target;
+        (function () {
+            var persianDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 
-            if (!form || !form.matches || !form.matches('[data-ipx-form]')) {
-                return;
+            // همان قالب سمت سرور: جداکنندهٔ هزارگان + ارقام فارسی
+            function formatToman(rial) {
+                var toman = Math.round(Math.abs(rial) / 10);
+                var text = String(toman).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+                return text.replace(/[0-9]/g, function (digit) {
+                    return persianDigits[Number(digit)];
+                });
             }
 
-            var button = form.querySelector('[data-ipx-submit]');
+            // با انتخاب هر درگاه، مبلغ همان درگاه در سربرگ فرم می‌آید
+            function syncAmount(card) {
+                var form = card.closest('[data-ipx-form]');
 
-            if (button && !button.disabled) {
-                button.disabled = true;
-                button.style.opacity = '.7';
+                if (!form) {
+                    return;
+                }
+
+                var payable = parseInt(card.getAttribute('data-ipx-payable') || '0', 10) || 0;
+                var total = form.querySelector('[data-ipx-total]');
+
+                if (total) {
+                    total.textContent = formatToman(payable);
+                }
             }
-        }, true);
+
+            document.addEventListener('change', function (event) {
+                var input = event.target;
+
+                if (!input || input.type !== 'radio' || input.name !== 'gateway') {
+                    return;
+                }
+
+                var card = input.closest('[data-ipx-card]');
+
+                if (card) {
+                    syncAmount(card);
+                }
+            }, false);
+
+            // جلوگیری از ثبت دوبارهٔ فرم
+            document.addEventListener('submit', function (event) {
+                var form = event.target;
+
+                if (!form || !form.matches || !form.matches('[data-ipx-form]')) {
+                    return;
+                }
+
+                var button = form.querySelector('[data-ipx-submit]');
+
+                if (button && !button.disabled) {
+                    button.disabled = true;
+                    button.style.opacity = '.7';
+                }
+            }, true);
+        })();
     </script>
 @endonce

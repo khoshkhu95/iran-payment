@@ -42,6 +42,12 @@ class PaymentController
             $gateway = (string) $request->input('gateway', '');
             $payment = $this->makePayment($request);
 
+            // انتخاب اقساط از فرم (اختیاری)؛ مقدار نامعتبر در موتور قیمت‌گذاری
+            // نادیده گرفته می‌شود و پلن پیش‌فرض درگاه اعمال می‌گردد.
+            if ($request->filled('months')) {
+                $payment->withInstallments((int) $request->input('months'));
+            }
+
             $response = $this->processor->start($payment, $gateway ?: null);
         } catch (IranPaymentException $e) {
             report($e);
@@ -108,6 +114,10 @@ class PaymentController
                 ->withMobile($payload['mobile'] ?? null)
                 ->withEmail($payload['email'] ?? null)
                 ->withMeta((array) ($payload['meta'] ?? []));
+
+            if (isset($payload['months']) && is_numeric($payload['months'])) {
+                $payment->withInstallments((int) $payload['months']);
+            }
 
             // بازگرداندن ارتباط با مدل دامنه (سفارش، اشتراک، ...)
             if (! empty($payload['payable_type']) && ! empty($payload['payable_id'])) {

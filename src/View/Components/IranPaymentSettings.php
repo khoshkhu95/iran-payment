@@ -137,7 +137,7 @@ class IranPaymentSettings extends Component
                 'options' => $field->options,
                 'has_value' => $hasValue,
                 'wide' => $field->type === 'textarea',
-                'value' => $masked ? '' : (is_bool($value) ? ($value ? '1' : '0') : (string) ($value ?? '')),
+                'value' => $masked ? '' : $this->stringValue($value),
                 'placeholder' => $masked && $hasValue
                     ? '••••••••••••  (ذخیره شده — برای تغییر مقدار جدید وارد کنید)'
                     : ($field->placeholder ?? ''),
@@ -153,6 +153,19 @@ class IranPaymentSettings extends Component
         }
 
         return $rows;
+    }
+
+    /**
+     * مقدار فیلد برای نمایش در input؛ آرایه/آبجکت نمایش داده نمی‌شود چون
+     * فرم آن‌ها را ویرایش نمی‌کند (مثل pricing پیشرفته در config).
+     */
+    protected function stringValue(mixed $value): string
+    {
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+
+        return is_scalar($value) ? (string) $value : '';
     }
 
     /**

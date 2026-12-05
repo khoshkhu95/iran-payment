@@ -91,6 +91,43 @@ class Transaction extends Model
         return Amount::toToman((int) $this->amount);
     }
 
+    /**
+     * مبلغ نقدی سبد (قبل از کارمزد درگاه). اگر کارمزدی اعمال نشده باشد،
+     * همان مبلغ تراکنش است.
+     */
+    public function baseAmount(): int
+    {
+        $base = ($this->meta ?? [])['base_amount'] ?? null;
+
+        return is_numeric($base) ? (int) $base : (int) $this->amount;
+    }
+
+    /**
+     * کارمزد (مثبت) یا تخفیف (منفی) درگاه به ریال.
+     */
+    public function adjustmentAmount(): int
+    {
+        return (int) $this->amount - $this->baseAmount();
+    }
+
+    /**
+     * تعداد اقساط انتخاب‌شده (null = پرداخت نقدی یا پلن پیش‌فرض).
+     */
+    public function installments(): ?int
+    {
+        $months = ($this->meta ?? [])['installments'] ?? null;
+
+        return is_numeric($months) && (int) $months > 0 ? (int) $months : null;
+    }
+
+    /**
+     * آیا این تراکنش از یک درگاه اعتباری انجام شده است؟
+     */
+    public function isCredit(): bool
+    {
+        return (($this->meta ?? [])['gateway_type'] ?? null) === 'credit' || $this->installments() !== null;
+    }
+
     public function formattedAmount(): string
     {
         return Amount::format((int) $this->amount);

@@ -13,6 +13,8 @@ use Taha20\IranPayment\Events\PaymentSucceeded;
 use Taha20\IranPayment\Exceptions\ConfigurationException;
 use Taha20\IranPayment\Exceptions\InvalidPaymentException;
 use Taha20\IranPayment\Models\Transaction;
+use Taha20\IranPayment\Pricing\Quoter;
+use Taha20\IranPayment\Support\Amount;
 use Taha20\IranPayment\Support\Payment;
 use Taha20\IranPayment\Support\PaymentResponse;
 use Taha20\IranPayment\Support\RefundResult;
@@ -30,6 +32,7 @@ class PaymentProcessor
     public function __construct(
         protected PaymentManager $manager,
         protected TransactionStore $store,
+        protected ?Quoter $quoter = null,
     ) {}
 
     /**
@@ -49,6 +52,10 @@ class PaymentProcessor
     {
         $name = $gateway ?: $this->manager->resolveDefault();
         $driver = $this->manager->gateway($name);
+
+        // مبلغ نهایی همیشه اینجا (سمت سرور) از config درگاه حساب می‌شود؛
+        // نه از مقدار ارسالی مرورگر.
+        $payment = $this->applyPricing($payment, $name);
 
         $uuid = (string) Str::uuid();
         $callbackUrl = $payment->callbackUrl() ?: $this->defaultCallbackUrl($name, $uuid);
@@ -78,6 +85,35 @@ class PaymentProcessor
         ]);
 
         return $response;
+    }
+
+    /**
+     * اعمال کارمزد/تخفیف درگاه روی مبلغ پرداخت.
+     *
+     * نتیجه در meta تراکنش ذخیره می‌شود (base_amount، price_adjustment،
+     * installments) تا سفارش پروژه بتواند بعداً بداند مبلغ نقدی چقدر بوده
+     * و چقدر کارمزد اعتباری اضافه شده است.
+     */
+    protected function applyPricing(Payment $payment, string $gateway): Payment
+    {
+        if (! $payment->adjustPrice() || ! config('iran-payment.pricing.enabled', true)) {
+            return $payment;
+        }
+
+        $quote = $this->quoter()->quote($gateway, $payment->amount(), $payment->installments());
+
+        if (! $quote->available) {
+            throw InvalidPaymentException::amountNotAllowed($quote->unavailableReason);
+        }
+
+        return $payment
+            ->withAmount($quote->payableAmount, Amount::RIAL)
+            ->withMeta($quote->toMeta());
+    }
+
+    protected function quoter(): Quoter
+    {
+        return $this->quoter ??= app(Quoter::class);
     }
 
     /**

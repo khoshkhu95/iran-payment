@@ -166,6 +166,7 @@ class PaymentManager extends Manager
 
             $gateways[$name] = array_merge($gateway->metadata(), [
                 'name' => $name,
+                'type' => (string) ($effective['type'] ?? 'cash'),
                 'supports_refund' => $gateway->supportsRefund(),
             ]);
         }

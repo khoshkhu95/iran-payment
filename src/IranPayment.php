@@ -6,7 +6,10 @@ use Taha20\IranPayment\Contracts\Gateway;
 use Taha20\IranPayment\Contracts\TransactionStore;
 use Taha20\IranPayment\Gateways\FakeGateway;
 use Taha20\IranPayment\Models\Transaction;
+use Taha20\IranPayment\Pricing\Quote;
+use Taha20\IranPayment\Pricing\Quoter;
 use Taha20\IranPayment\Settings\GatewaySettings;
+use Taha20\IranPayment\Support\Amount;
 use Taha20\IranPayment\Support\Payment;
 use Taha20\IranPayment\Support\PaymentResponse;
 use Taha20\IranPayment\Support\RefundResult;
@@ -27,6 +30,7 @@ class IranPayment
         protected PaymentManager $manager,
         protected PaymentProcessor $processor,
         protected ?GatewaySettings $settings = null,
+        protected ?Quoter $quoter = null,
     ) {}
 
     /*
@@ -63,6 +67,37 @@ class IranPayment
     public function gateway(?string $name = null): Gateway
     {
         return $this->manager->gateway($name);
+    }
+
+    /**
+     * موتور قیمت‌گذاری درگاه‌ها (کارمزد/تخفیف).
+     */
+    public function quoter(): Quoter
+    {
+        return $this->quoter ??= app(Quoter::class);
+    }
+
+    /**
+     * مبلغ قابل پرداخت با یک درگاه مشخص.
+     *
+     *   IranPayment::quote('installments', 1_000_000, 'IRT', 12)->payableAmount; // 1_220_000
+     *
+     * @param  int|float|string  $amount  مبلغ نقدی سبد
+     * @param  string|null  $unit  واحد مبلغ ورودی (IRR یا IRT)
+     */
+    public function quote(string $gateway, int|float|string $amount, ?string $unit = null, ?int $months = null): Quote
+    {
+        return $this->quoter()->quote($gateway, Amount::toRial($amount, $unit), $months);
+    }
+
+    /**
+     * قیمت همهٔ درگاه‌های فعال برای یک سبد.
+     *
+     * @return array<string, Quote>
+     */
+    public function quotes(int|float|string $amount, ?string $unit = null, ?int $months = null): array
+    {
+        return $this->quoter()->quotes(Amount::toRial($amount, $unit), $months);
     }
 
     /**

@@ -8,6 +8,7 @@ use Taha20\IranPayment\Console\InstallCommand;
 use Taha20\IranPayment\Contracts\SettingsStore;
 use Taha20\IranPayment\Contracts\TransactionStore;
 use Taha20\IranPayment\Models\Transaction;
+use Taha20\IranPayment\Pricing\Quoter;
 use Taha20\IranPayment\Repositories\ArrayTransactionStore;
 use Taha20\IranPayment\Repositories\DatabaseTransactionStore;
 use Taha20\IranPayment\Settings\EnvWriter;
@@ -67,10 +68,16 @@ class IranPaymentServiceProvider extends ServiceProvider
 
         $this->app->singleton(PaymentProcessor::class);
 
+        // موتور قیمت‌گذاری درگاه‌ها (کارمزد/تخفیف)
+        $this->app->singleton(Quoter::class, fn ($app) => new Quoter(
+            $app->make(PaymentManager::class),
+        ));
+
         $this->app->singleton(IranPayment::class, fn ($app) => new IranPayment(
             $app->make(PaymentManager::class),
             $app->make(PaymentProcessor::class),
             $app->make(GatewaySettings::class),
+            $app->make(Quoter::class),
         ));
     }
 

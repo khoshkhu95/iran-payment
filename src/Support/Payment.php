@@ -32,6 +32,12 @@ final class Payment
 
     private ?Model $payable = null;
 
+    /** تعداد اقساط درخواستی (فقط برای درگاه‌های اعتباری) */
+    private ?int $installments = null;
+
+    /** آیا موتور قیمت‌گذاری روی این پرداخت اعمال شود؟ */
+    private bool $adjustPrice = true;
+
     /**
      * @param  int|float|string  $amount  مبلغ به واحد پیش‌فرض پروژه (config: currency)
      * @param  string|null  $unit  برای رد کردن واحد پیش‌فرض: 'IRR' یا 'IRT'
@@ -112,6 +118,63 @@ final class Payment
         return $this->payable;
     }
 
+    /**
+     * تعداد اقساط انتخاب‌شده (null = پلن پیش‌فرض درگاه).
+     */
+    public function installments(): ?int
+    {
+        return $this->installments;
+    }
+
+    /**
+     * آیا موتور قیمت‌گذاری (کارمزد/تخفیف درگاه) اعمال شود؟
+     */
+    public function adjustPrice(): bool
+    {
+        return $this->adjustPrice;
+    }
+
+    /**
+     * تعیین تعداد اقساط. مقدار نامعتبر (صفر یا منفی) یعنی «پلن پیش‌فرض».
+     */
+    public function withInstallments(?int $months): self
+    {
+        $this->installments = $months !== null && $months > 0 ? $months : null;
+
+        return $this;
+    }
+
+    /**
+     * خاموش‌کردن موتور قیمت‌گذاری برای این پرداخت.
+     *
+     * وقتی لازم است: اگر خودتان مبلغ نهایی را حساب کرده‌اید و نمی‌خواهید
+     * پکیج دوباره کارمزد درگاه را روی آن اضافه کند.
+     */
+    public function withoutPriceAdjustment(): self
+    {
+        $this->adjustPrice = false;
+
+        return $this;
+    }
+
+    /**
+     * جایگزینی مبلغ (مثلاً بعد از اعمال کارمزد درگاه).
+     *
+     * مبلغ همیشه به ریال است؛ برای واحد دیگر، unit را بدهید.
+     */
+    public function withAmount(int|float|string $amount, ?string $unit = null): self
+    {
+        $value = Amount::toRial($amount, $unit ?? Amount::RIAL);
+
+        if ($value <= 0) {
+            throw InvalidPaymentException::nonPositiveAmount();
+        }
+
+        $this->amount = $value;
+
+        return $this;
+    }
+
     public function withDescription(?string $description): self
     {
         $this->description = $description;
@@ -178,6 +241,12 @@ final class Payment
      */
     public function toTransactionAttributes(string $gateway, string $uuid, string $callbackUrl): array
     {
+        $meta = $this->meta;
+
+        if ($this->installments !== null) {
+            $meta['installments'] = $this->installments;
+        }
+
         return [
             'uuid' => $uuid,
             'gateway' => $gateway,
@@ -190,7 +259,7 @@ final class Payment
             'return_url' => $this->returnUrl,
             'mobile' => $this->mobile,
             'email' => $this->email,
-            'meta' => $this->meta ?: null,
+            'meta' => $meta ?: null,
             'payable_type' => $this->payable?->getMorphClass(),
             'payable_id' => $this->payable?->getKey(),
         ];

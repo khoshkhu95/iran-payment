@@ -23,6 +23,10 @@ class GatewaySchema
      */
     protected const RESERVED_KEYS = [
         'driver', 'name', 'title', 'description', 'logo', 'color', 'enabled', 'sandbox',
+        // کلیدهای قیمت‌گذاری درگاه‌های اعتباری؛ ساختار پیچیده دارند و از روی
+        // config حدس زده نمی‌شوند (برای درگاه سفارشی از extend() استفاده کنید)
+        'type', 'pricing', 'pricing_mode', 'pricing_value', 'pricing_unit',
+        'plans', 'default_plan', 'limits',
     ];
 
     /** @var array<string, array{sandbox: bool, fields: array<int, Field>}> */
@@ -245,6 +249,46 @@ class GatewaySchema
                     ]),
                     Field::url('verify_url', 'آدرس تأیید پرداخت', [
                         'default' => 'https://pep.shaparak.ir/Api/v1/Payment/Verify',
+                    ]),
+                ],
+            ],
+
+            'installments' => [
+                'sandbox' => false,
+                'fields' => [
+                    Field::url('create_url', 'آدرس ایجاد سفارش', [
+                        'required' => true,
+                        'help' => 'آدرسی که با POST مبلغ و شمارهٔ سفارش را می‌گیرد و توکن پرداخت برمی‌گرداند.',
+                    ]),
+                    Field::url('verify_url', 'آدرس تأیید پرداخت', [
+                        'required' => true,
+                        'help' => 'هنگام بازگشت مشتری، مبلغ و توکن به این آدرس فرستاده و نتیجه تأیید می‌شود.',
+                    ]),
+                    Field::url('payment_url', 'آدرس صفحهٔ پرداخت', [
+                        'help' => 'اگر پاسخ درگاه آدرس کامل ندهد، با این آدرس + توکن کاربر هدایت می‌شود.',
+                    ]),
+                    Field::secret('api_key', 'کلید API', [
+                        'help' => 'در هدر Authorization و X-Api-Key فرستاده می‌شود. اگر درگاه شما کلید نمی‌خواهد، خالی بگذارید.',
+                    ]),
+                    Field::text('pricing', 'کارمزد / تخفیف', [
+                        'help' => 'درصد را با علامت ٪ بنویسید (مثل 12% یا ۱۲٪) و مبلغ ثابت را به‌صورت عدد (مثل 150000). مقدار منفی یعنی تخفیف. خالی = استفاده از مقدار config.',
+                    ]),
+                    Field::select('pricing_unit', 'واحد مبلغ ثابت', [
+                        'IRT' => 'تومان',
+                        'IRR' => 'ریال',
+                    ], [
+                        'default' => \Taha20\IranPayment\Support\Amount::defaultUnit(),
+                        'advanced' => true,
+                    ]),
+                    Field::text('plans', 'پلن‌های اقساط', [
+                        'help' => 'مثال: 4:8%, 12:22% — اگر خالی باشد از کارمزد بالا استفاده می‌شود.',
+                    ]),
+                    Field::select('amount_unit', 'واحد مبلغ ارسالی به درگاه', [
+                        'toman' => 'تومان',
+                        'rial' => 'ریال',
+                    ], [
+                        'default' => 'toman',
+                        'advanced' => true,
                     ]),
                 ],
             ],

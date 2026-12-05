@@ -2,6 +2,7 @@
 
 use Taha20\IranPayment\Gateways\AqayePardakhtGateway;
 use Taha20\IranPayment\Gateways\IdPayGateway;
+use Taha20\IranPayment\Gateways\InstallmentGateway;
 use Taha20\IranPayment\Gateways\MellatGateway;
 use Taha20\IranPayment\Gateways\NextPayGateway;
 use Taha20\IranPayment\Gateways\ParsianGateway;
@@ -155,6 +156,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | قیمت‌گذاری بر اساس درگاه (درگاه‌های اعتباری)
+    |--------------------------------------------------------------------------
+    | هر درگاه می‌تواند مبلغ نهایی سبد را با یک درصد یا مبلغ ثابت تغییر دهد
+    | (کارمزد خرید اعتباری، تخفیف درگاه نقدی، ...). جزئیات هر درگاه در کلید
+    | pricing / plans / limits همان درگاه تعریف می‌شود.
+    |
+    | محاسبه همیشه سمت سرور انجام می‌شود؛ دست‌کاری فرم در مرورگر فقط ظاهر
+    | مبلغ را عوض می‌کند، نه مبلغی که از درگاه گرفته می‌شود.
+    */
+    'pricing' => [
+        'enabled' => env('IRAN_PAYMENT_PRICING', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | تنظیمات HTTP
     |--------------------------------------------------------------------------
     | retry را عمداً صفر گذاشته‌ایم؛ تکرار خودکار یک درخواست پرداخت می‌تواند
@@ -207,6 +223,18 @@ return [
     |   logo        => آدرس تصویر (اختیاری) - خالی باشد، حرف اول نام نمایش داده می‌شود
     |   color       => رنگ برند برای نشان پیش‌فرض
     |   sandbox     => حالت تست درگاه (در صورت پشتیبانی)
+    |
+    | کلیدهای قیمت‌گذاری (برای درگاه‌های اعتباری):
+    |   type        => cash | credit  (پیش‌فرض: cash)
+    |   pricing     => درصد یا مبلغ ثابت. مثال‌ها:
+    |                    '12%'            => ۱۲٪ کارمزد
+    |                    '+150000'        => ۱۵۰٬۰۰۰ واحد پروژه کارمزد
+    |                    '-5%'            => ۵٪ تخفیف
+    |                    ['mode' => 'percent', 'value' => 12, 'round_to' => 1000]
+    |   plans       => پلن‌های اقساط؛ آرایه [ماه => pricing] یا رشتهٔ '4:8%, 12:22%'
+    |   default_plan=> ماه پیش‌فرض وقتی مشتری اقساط انتخاب نکرده باشد
+    |   limits      => ['min' => 500000, 'max' => 200000000, 'unit' => 'toman']
+    |                  مبالغی که بیرون این بازه باشند، در کامپوننت غیرفعال می‌شوند.
     */
     'gateways' => [
 
@@ -363,6 +391,50 @@ return [
             'key_password' => env('PASARGAD_KEY_PASSWORD', ''),
             'payment_url' => env('PASARGAD_PAYMENT_URL', 'https://pep.shaparak.ir/gateway.aspx'),
             'verify_url' => env('PASARGAD_VERIFY_URL', 'https://pep.shaparak.ir/Api/v1/Payment/Verify'),
+        ],
+
+        /*
+        |--------------------------------------------------------------------------
+        | درگاه اعتباری / اقساطی
+        |--------------------------------------------------------------------------
+        | نمونهٔ کامل یک درگاه اعتباری: مشتری می‌تواند مبلغ را اقساطی بپردازد
+        | و کارمزد هر پلن با بقیه فرق دارد. اگر درگاه شما (اسنپ‌پی، دیجی‌پی،
+        | سرویس اعتباری داخلی و ...) API متفاوتی دارد، فقط create_url و
+        | verify_url را عوض کنید یا از این کلاس ارث‌بری کنید.
+        |
+        | در این نمونه: سبد یک‌میلیون تومانی با درگاه اعتباری ۴ ماهه
+        | ۱٬۰۸۰٬۰۰۰ تومان و با پلن ۱۲ ماهه ۱٬۲۲۰٬۰۰۰ تومان می‌شود.
+        */
+        'installments' => [
+            'driver' => InstallmentGateway::class,
+            'type' => 'credit',
+            'enabled' => env('INSTALLMENTS_ENABLED', false),
+            'title' => 'خرید اقساطی',
+            'description' => 'پرداخت اعتباری با اقساط ۴ تا ۱۲ ماهه',
+            'logo' => null,
+            'color' => '#0EA5A4',
+
+            // کارمزد پایه (فقط اگر plans تعریف نشود استفاده می‌شود)
+            'pricing' => '12%',
+
+            // پلن‌های اقساط؛ عدد بدون علامت = درصد
+            'plans' => '4:8%, 12:22%',
+            'default_plan' => 4,
+
+            // مبالغ بیرون این بازه در کامپوننت غیرفعال می‌شوند
+            'limits' => [
+                'min' => 500000,
+                'max' => 200000000,
+                'unit' => 'toman',
+            ],
+
+            // واحد مبلغی که به API این درگاه فرستاده می‌شود
+            'amount_unit' => env('INSTALLMENTS_AMOUNT_UNIT', 'toman'),
+
+            'api_key' => env('INSTALLMENTS_API_KEY'),
+            'create_url' => env('INSTALLMENTS_CREATE_URL'),
+            'verify_url' => env('INSTALLMENTS_VERIFY_URL'),
+            'payment_url' => env('INSTALLMENTS_PAYMENT_URL'),
         ],
 
         /*
