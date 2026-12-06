@@ -5,6 +5,7 @@ namespace Taha20\IranPayment;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 use Taha20\IranPayment\Console\InstallCommand;
+use Taha20\IranPayment\Console\UpdateCommand;
 use Taha20\IranPayment\Contracts\SettingsStore;
 use Taha20\IranPayment\Contracts\TransactionStore;
 use Taha20\IranPayment\Models\Transaction;
@@ -25,6 +26,10 @@ class IranPaymentServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/iran-payment.php', 'iran-payment');
+
+        // اگر فایل config پروژه قدیمی باشد (منتشرشده در نسخهٔ قبل)، درگاه‌های
+        // جدید پکیج به‌صورت زمان‌اجرا اضافه می‌شوند تا در پنل تنظیمات دیده شوند.
+        $this->mergeNewGateways();
 
         // مدیر درگاه‌ها - الگوی Manager خود لاراول
         $this->app->singleton(PaymentManager::class, fn ($app) => new PaymentManager($app));
@@ -113,8 +118,39 @@ class IranPaymentServiceProvider extends ServiceProvider
                 __DIR__.'/../database/migrations/create_iran_payment_settings_table.php.stub' => $this->migrationPath('create_iran_payment_settings_table'),
             ], 'iran-payment-migrations');
 
-            $this->commands([InstallCommand::class]);
+            $this->commands([InstallCommand::class, UpdateCommand::class]);
         }
+    }
+
+    /**
+     * افزودن درگاه‌هایی که در فایل config پروژه نیستند ولی در نسخهٔ فعلی
+     * پکیج تعریف شده‌اند.
+     *
+     * چرا لازم است: `mergeConfigFrom` سطحی است؛ اگر پروژه فایل config را
+     * منتشر کرده باشد، آرایهٔ `gateways` آن کاملاً جای آرایهٔ پکیج را می‌گیرد
+     * و درگاه‌های نسخه‌های جدید هرگز دیده نمی‌شوند. این متد فقط کلیدهای
+     * غایب را اضافه می‌کند؛ مقادیر پروژه دست‌نخورده می‌مانند.
+     *
+     * درگاه‌های اضافه‌شده با همان مقدار پیش‌فرض `enabled` می‌آیند (معمولاً
+     * false)، پس در صفحهٔ پرداخت ظاهر نمی‌شوند تا خودتان فعالشان کنید.
+     */
+    protected function mergeNewGateways(): void
+    {
+        if (! filter_var($this->app['config']->get('iran-payment.merge_new_gateways', true), FILTER_VALIDATE_BOOLEAN)) {
+            return;
+        }
+
+        $defaults = (array) (require __DIR__.'/../config/iran-payment.php');
+        $defaults = (array) ($defaults['gateways'] ?? []);
+        $current = (array) $this->app['config']->get('iran-payment.gateways', []);
+
+        $missing = array_diff_key($defaults, $current);
+
+        if ($missing === []) {
+            return;
+        }
+
+        $this->app['config']->set('iran-payment.gateways', array_merge($current, $missing));
     }
 
     /**

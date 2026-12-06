@@ -59,6 +59,8 @@ class InstallCommand extends Command
         $this->line('     <fg=gray><x-iran-payment-settings /></>');
         $this->line('     ⚠️ روت ذخیرهٔ فرم را با میدل‌ور احراز هویت محافظت کنید:');
         $this->line('     <fg=gray>config/iran-payment.php → settings.middleware</>');
+        $this->line('  ۵) بعد از هر آپدیت پکیج، این را اجرا کنید تا درگاه‌های جدید و فرم جدید بیایند:');
+        $this->line('     <fg=gray>php artisan iran-payment:update --write --views</>');
         $this->newLine();
 
         return self::SUCCESS;
