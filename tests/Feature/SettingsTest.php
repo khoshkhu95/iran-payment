@@ -31,6 +31,64 @@ class SettingsTest extends TestCase
         $view->assertDontSee('زرین‌پال');
     }
 
+    public function test_gateway_tabs_are_links_so_they_work_without_javascript(): void
+    {
+        $view = $this->blade('<x-iran-payment-settings :only="[\'zarinpal\', \'zibal\']" />');
+
+        // هر تب یک لینک به پنل همان درگاه است؛ حتی اگر اسکریپت اجرا نشود
+        // (ناوبری SPA در Livewire/Inertia) کلیک روی نام درگاه کار می‌کند.
+        $view->assertSee('href="#ipst-panel-zarinpal"', false);
+        $view->assertSee('href="#ipst-panel-zibal"', false);
+        $view->assertSee('id="ipst-panel-zarinpal"', false);
+        $view->assertSee('data-ipst-tab="zibal"', false);
+
+        // تب فعال در فرم ذخیره می‌شود تا بعد از خطای اعتبارسنجی از دست نرود
+        $view->assertSee('name="active_gateway"', false);
+    }
+
+    public function test_query_string_opens_the_requested_gateway_tab(): void
+    {
+        $this->app->instance('request', \Illuminate\Http\Request::create('/settings', 'GET', [
+            'gateway' => 'zibal',
+        ]));
+
+        $view = $this->blade('<x-iran-payment-settings :only="[\'zarinpal\', \'zibal\']" />');
+
+        // پنل زیبال باید باز باشد، نه پنل اول (زرین‌پال)
+        $view->assertSeeInOrder([
+            'class="ipst-panel is-active"',
+            'id="ipst-panel-zibal"',
+        ], false);
+    }
+
+    public function test_active_attribute_overrides_the_initial_tab(): void
+    {
+        $view = $this->blade("<x-iran-payment-settings :only=\"['zarinpal', 'zibal']\" :active=\"'zibal'\" />");
+
+        $view->assertSeeInOrder([
+            'class="ipst-panel is-active"',
+            'id="ipst-panel-zibal"',
+        ], false);
+    }
+
+    public function test_unknown_gateway_name_shows_a_helpful_message_instead_of_a_blank_page(): void
+    {
+        $view = $this->blade('<x-iran-payment-settings :only="[\'snap\']" />');
+
+        $view->assertSee('snap');
+        $view->assertSee('تعریف نشده است');
+        $view->assertSee('نام‌های معتبر');
+        $view->assertSee('zarinpal');
+    }
+
+    public function test_credit_gateway_shows_its_guidance_notes(): void
+    {
+        $view = $this->blade('<x-iran-payment-settings :only="[\'installments\']" />');
+
+        $view->assertSee('آداپتور عمومی خرید قسطی');
+        $view->assertSee('مبلغ نهایی همیشه سمت سرور');
+    }
+
     public function test_component_can_post_to_a_custom_action(): void
     {
         $view = $this->blade('<x-iran-payment-settings action="/admin/payments/settings" />');

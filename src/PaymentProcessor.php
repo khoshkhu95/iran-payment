@@ -158,7 +158,12 @@ class PaymentProcessor
             'tracking_code' => $result->trackingCode ?: $transaction->tracking_code,
             'card_number' => $result->cardNumber ?: $transaction->card_number,
             'message' => $result->message,
-            'gateway_response' => ['verify' => $result->raw],
+            // دادهٔ مرحلهٔ خرید (مثل ticket) حفظ می‌شود؛ بعضی درگاه‌ها برای
+            // بازگشت وجه به همان شناسه نیاز دارند.
+            'gateway_response' => array_merge(
+                (array) $transaction->gateway_response,
+                ['verify' => $result->raw]
+            ),
         ];
 
         if ($result->success) {

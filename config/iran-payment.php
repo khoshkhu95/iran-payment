@@ -1,6 +1,7 @@
 <?php
 
 use Taha20\IranPayment\Gateways\AqayePardakhtGateway;
+use Taha20\IranPayment\Gateways\DigiPayGateway;
 use Taha20\IranPayment\Gateways\IdPayGateway;
 use Taha20\IranPayment\Gateways\InstallmentGateway;
 use Taha20\IranPayment\Gateways\MellatGateway;
@@ -12,6 +13,8 @@ use Taha20\IranPayment\Gateways\PayPingGateway;
 use Taha20\IranPayment\Gateways\PayStarGateway;
 use Taha20\IranPayment\Gateways\SadadGateway;
 use Taha20\IranPayment\Gateways\SamanGateway;
+use Taha20\IranPayment\Gateways\SnappPayGateway;
+use Taha20\IranPayment\Gateways\TaraGateway;
 use Taha20\IranPayment\Gateways\ZarinpalGateway;
 use Taha20\IranPayment\Gateways\ZibalGateway;
 
@@ -435,6 +438,119 @@ return [
             'create_url' => env('INSTALLMENTS_CREATE_URL'),
             'verify_url' => env('INSTALLMENTS_VERIFY_URL'),
             'payment_url' => env('INSTALLMENTS_PAYMENT_URL'),
+        ],
+
+        /*
+        |--------------------------------------------------------------------------
+        | درگاه‌های اعتباری آماده: اسنپ‌پی، دیجی‌پی، تارا
+        |--------------------------------------------------------------------------
+        | هر سه از همان موتور قیمت‌گذاری بالا استفاده می‌کنند: مبلغ نقدی سبد با
+        | درصد یا مبلغ ثابتِ هر درگاه عوض می‌شود و مبلغ نهایی سمت سرور محاسبه
+        | می‌گردد. راهنمای کامل: docs/CREDIT-GATEWAY.md
+        |
+        | pricing/plans پیش‌فرض صفر است، چون در این درگاه‌ها معمولاً کارمزد را
+        | پذیرنده می‌دهد نه مشتری. اگر می‌خواهید مبلغ سبد با انتخاب این درگاه
+        | بیشتر شود (مثل نمونهٔ installments)، همین دو مقدار را تغییر دهید.
+        */
+
+        'snapppay' => [
+            'driver' => SnappPayGateway::class,
+            'type' => 'credit',
+            'enabled' => env('SNAPPPAY_ENABLED', false),
+            'title' => 'اسنپ‌پی',
+            'description' => 'خرید اعتباری اسنپ با بازپرداخت اقساطی',
+            'logo' => null,
+            'color' => '#00D170',
+
+            'pricing' => env('SNAPPPAY_PRICING', '0%'),
+            'plans' => env('SNAPPPAY_PLANS', '4:0%, 12:0%'),
+            'default_plan' => 4,
+            'limits' => [
+                'min' => 100000,
+                'max' => 200000000,
+                'unit' => 'toman',
+            ],
+
+            // اسنپ‌پی مبلغ را به ریال می‌گیرد
+            'amount_unit' => env('SNAPPPAY_AMOUNT_UNIT', 'rial'),
+
+            // احراز هویت: Basic base64(client_id:client_secret)
+            'token_url' => env('SNAPPPAY_TOKEN_URL', 'https://fms-gateway-strapi.snapp.ir/oauth2/token'),
+            'token_auth' => 'basic',
+            'client_id' => env('SNAPPPAY_CLIENT_ID'),
+            'client_secret' => env('SNAPPPAY_CLIENT_SECRET'),
+
+            'create_url' => env('SNAPPPAY_CREATE_URL', 'https://fms-gateway-strapi.snapp.ir/online-pay/api/payment/request'),
+            'verify_url' => env('SNAPPPAY_VERIFY_URL', 'https://fms-gateway-strapi.snapp.ir/online-pay/api/payment/verify'),
+            'payment_url' => env('SNAPPPAY_PAYMENT_URL'),
+        ],
+
+        'digipay' => [
+            'driver' => DigiPayGateway::class,
+            'type' => 'credit',
+            'enabled' => env('DIGIPAY_ENABLED', false),
+            'title' => 'دیجی‌پی',
+            'description' => 'خرید اقساطی دیجی‌پی (BNPL)',
+            'logo' => null,
+            'color' => '#E4002B',
+
+            'pricing' => env('DIGIPAY_PRICING', '0%'),
+            'plans' => env('DIGIPAY_PLANS', '4:0%, 9:0%, 12:0%'),
+            'default_plan' => 4,
+            'limits' => [
+                'min' => 100000,
+                'max' => 200000000,
+                'unit' => 'toman',
+            ],
+
+            'amount_unit' => env('DIGIPAY_AMOUNT_UNIT', 'rial'),
+
+            // احراز هویت: client_id/client_secret در بدنهٔ فرم
+            'token_url' => env('DIGIPAY_TOKEN_URL', 'https://api.mydigipay.com/digipay/api/oauth/token'),
+            'token_auth' => 'body',
+            'client_id' => env('DIGIPAY_CLIENT_ID'),
+            'client_secret' => env('DIGIPAY_CLIENT_SECRET'),
+
+            // شناسهٔ کسب‌وکار شما در دیجی‌پی
+            'provider_id' => env('DIGIPAY_PROVIDER_ID'),
+
+            'create_url' => env('DIGIPAY_CREATE_URL', 'https://api.mydigipay.com/digipay/api/tickets/business'),
+            'verify_url' => env('DIGIPAY_VERIFY_URL', 'https://api.mydigipay.com/digipay/api/purchases/verify'),
+            'refund_url' => env('DIGIPAY_REFUND_URL', 'https://api.mydigipay.com/digipay/api/refunds'),
+            'payment_url' => env('DIGIPAY_PAYMENT_URL'),
+
+            // نوع خرید در مرحلهٔ تأیید؛ ۵ = اعتباری/BNPL
+            'verify_type' => env('DIGIPAY_VERIFY_TYPE', 5),
+        ],
+
+        'tara' => [
+            'driver' => TaraGateway::class,
+            'type' => 'credit',
+            'enabled' => env('TARA_ENABLED', false),
+            'title' => 'تارا',
+            'description' => 'خرید قسطی تارا',
+            'logo' => null,
+            'color' => '#7C3AED',
+
+            'pricing' => env('TARA_PRICING', '0%'),
+            'plans' => env('TARA_PLANS', '4:0%, 6:0%, 12:0%'),
+            'default_plan' => 4,
+            'limits' => [
+                'min' => 100000,
+                'max' => 200000000,
+                'unit' => 'toman',
+            ],
+
+            'amount_unit' => env('TARA_AMOUNT_UNIT', 'toman'),
+
+            // مقادیر این چهار خط را از قرارداد/پنل تارا بردارید
+            'api_key' => env('TARA_API_KEY'),
+            'create_url' => env('TARA_CREATE_URL'),
+            'verify_url' => env('TARA_VERIFY_URL'),
+            'payment_url' => env('TARA_PAYMENT_URL'),
+
+            // اگر تارا کد عددی برمی‌گرداند (۰ = موفق)
+            'success_values' => env('TARA_SUCCESS_VALUES', '0,ok,success,paid'),
         ],
 
         /*

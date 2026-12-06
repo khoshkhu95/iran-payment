@@ -306,6 +306,160 @@ class GatewaySchema
                     ]),
                 ],
             ],
+
+            'snapppay' => [
+                'sandbox' => false,
+                'fields' => [
+                    Field::text('client_id', 'شناسهٔ کلاینت (Client ID)', [
+                        'required' => true,
+                        'help' => 'از پنل پذیرندگان اسنپ‌پی → بخش API.',
+                        'placeholder' => 'snapppay-client-id',
+                    ]),
+                    Field::secret('client_secret', 'کلید کلاینت (Client Secret)', [
+                        'required' => true,
+                        'help' => 'همراه client_id در پنل اسنپ‌پی صادر می‌شود.',
+                    ]),
+                    Field::text('pricing', 'کارمزد / تخفیف', [
+                        'help' => 'مثل 5% یا 120000 یا -3%. خالی یعنی مبلغ سبد بدون تغییر می‌ماند.',
+                    ]),
+                    Field::text('plans', 'پلن‌های اقساط', [
+                        'help' => 'مثال: 4:0%, 12:5% — اگر خالی باشد از کارمزد بالا استفاده می‌شود.',
+                    ]),
+                    Field::select('pricing_unit', 'واحد مبلغ ثابت', [
+                        'IRT' => 'تومان',
+                        'IRR' => 'ریال',
+                    ], [
+                        'default' => \Taha20\IranPayment\Support\Amount::defaultUnit(),
+                        'advanced' => true,
+                    ]),
+                    Field::select('amount_unit', 'واحد مبلغ ارسالی به درگاه', [
+                        'rial' => 'ریال',
+                        'toman' => 'تومان',
+                    ], [
+                        'default' => 'rial',
+                        'advanced' => true,
+                    ]),
+                    Field::url('token_url', 'آدرس دریافت توکن', [
+                        'default' => 'https://fms-gateway-strapi.snapp.ir/oauth2/token',
+                    ]),
+                    Field::url('create_url', 'آدرس ایجاد پرداخت', [
+                        'default' => 'https://fms-gateway-strapi.snapp.ir/online-pay/api/payment/request',
+                    ]),
+                    Field::url('verify_url', 'آدرس تأیید پرداخت', [
+                        'default' => 'https://fms-gateway-strapi.snapp.ir/online-pay/api/payment/verify',
+                    ]),
+                    Field::url('payment_url', 'آدرس صفحهٔ پرداخت (اختیاری)', [
+                        'help' => 'فقط اگر پاسخ درگاه آدرس کامل برنگرداند لازم است.',
+                    ]),
+                ],
+            ],
+
+            'digipay' => [
+                'sandbox' => false,
+                'fields' => [
+                    Field::text('client_id', 'شناسهٔ کلاینت (Client ID)', [
+                        'required' => true,
+                        'help' => 'از پنل توسعه‌دهندگان دیجی‌پی → اپلیکیشن شما.',
+                    ]),
+                    Field::secret('client_secret', 'کلید کلاینت (Client Secret)', [
+                        'required' => true,
+                    ]),
+                    Field::text('provider_id', 'شناسهٔ کسب‌وکار (Provider ID)', [
+                        'required' => true,
+                        'help' => 'کد کسب‌وکاری که دیجی‌پی برای فروشگاه شما صادر کرده است.',
+                    ]),
+                    Field::text('pricing', 'کارمزد / تخفیف', [
+                        'help' => 'مثل 5% یا 120000 یا -3%. خالی یعنی مبلغ سبد بدون تغییر می‌ماند.',
+                    ]),
+                    Field::text('plans', 'پلن‌های اقساط', [
+                        'help' => 'مثال: 4:0%, 9:0%, 12:5%',
+                    ]),
+                    Field::select('pricing_unit', 'واحد مبلغ ثابت', [
+                        'IRT' => 'تومان',
+                        'IRR' => 'ریال',
+                    ], [
+                        'default' => \Taha20\IranPayment\Support\Amount::defaultUnit(),
+                        'advanced' => true,
+                    ]),
+                    Field::select('amount_unit', 'واحد مبلغ ارسالی به درگاه', [
+                        'rial' => 'ریال',
+                        'toman' => 'تومان',
+                    ], [
+                        'default' => 'rial',
+                        'advanced' => true,
+                    ]),
+                    Field::text('verify_type', 'نوع خرید در مرحلهٔ تأیید', [
+                        'default' => '5',
+                        'help' => '۵ = خرید اعتباری (BNPL). اگر قرارداد شما نوع دیگری دارد، همان کد را بگذارید.',
+                        'advanced' => true,
+                    ]),
+                    Field::url('token_url', 'آدرس دریافت توکن', [
+                        'default' => 'https://api.mydigipay.com/digipay/api/oauth/token',
+                    ]),
+                    Field::url('create_url', 'آدرس ایجاد سفارش', [
+                        'default' => 'https://api.mydigipay.com/digipay/api/tickets/business',
+                    ]),
+                    Field::url('verify_url', 'آدرس تأیید پرداخت', [
+                        'default' => 'https://api.mydigipay.com/digipay/api/purchases/verify',
+                    ]),
+                    Field::url('refund_url', 'آدرس بازگشت وجه (اختیاری)', [
+                        'default' => 'https://api.mydigipay.com/digipay/api/refunds',
+                    ]),
+                    Field::url('payment_url', 'آدرس صفحهٔ پرداخت (اختیاری)'),
+                ],
+            ],
+
+            'tara' => [
+                'sandbox' => false,
+                'fields' => [
+                    Field::secret('api_key', 'کلید API', [
+                        'help' => 'کلید/توکنی که تارا برای پذیرنده صادر می‌کند.',
+                    ]),
+                    Field::url('create_url', 'آدرس ایجاد سفارش', [
+                        'required' => true,
+                        'help' => 'از قرارداد/پنل تارا. مبلغ، شمارهٔ سفارش و تعداد اقساط با POST به اینجا می‌رود.',
+                    ]),
+                    Field::url('verify_url', 'آدرس تأیید پرداخت', [
+                        'required' => true,
+                    ]),
+                    Field::url('payment_url', 'آدرس صفحهٔ پرداخت', [
+                        'help' => 'اگر پاسخ تارا آدرس کامل برنگرداند، کاربر به این آدرس + توکن فرستاده می‌شود.',
+                    ]),
+                    Field::text('pricing', 'کارمزد / تخفیف', [
+                        'help' => 'مثل 5% یا 120000 یا -3%.',
+                    ]),
+                    Field::text('plans', 'پلن‌های اقساط', [
+                        'help' => 'مثال: 4:0%, 6:0%, 12:4%',
+                    ]),
+                    Field::select('pricing_unit', 'واحد مبلغ ثابت', [
+                        'IRT' => 'تومان',
+                        'IRR' => 'ریال',
+                    ], [
+                        'default' => \Taha20\IranPayment\Support\Amount::defaultUnit(),
+                        'advanced' => true,
+                    ]),
+                    Field::select('amount_unit', 'واحد مبلغ ارسالی به درگاه', [
+                        'toman' => 'تومان',
+                        'rial' => 'ریال',
+                    ], [
+                        'default' => 'toman',
+                        'advanced' => true,
+                    ]),
+                    Field::select('auth_mode', 'نحوهٔ ارسال کلید', [
+                        'auto' => 'هر دو هدر (Bearer + X-Api-Key)',
+                        'bearer' => 'فقط Authorization: Bearer',
+                        'api_key' => 'فقط X-Api-Key',
+                        'none' => 'بدون هدر',
+                    ], [
+                        'default' => 'auto',
+                        'advanced' => true,
+                    ]),
+                    Field::text('success_values', 'مقادیر وضعیت موفق', [
+                        'help' => 'با کاما جدا کنید؛ مثلاً 0,ok,success',
+                        'advanced' => true,
+                    ]),
+                ],
+            ],
         ];
     }
 
@@ -327,6 +481,29 @@ class GatewaySchema
     public function has(string $gateway): bool
     {
         return isset($this->definitions[$gateway]);
+    }
+
+    /**
+     * نکته‌های راهنما که بالای فرم هر درگاه نمایش داده می‌شود.
+     *
+     * @return array<int, string>
+     */
+    public function notesFor(string $gateway): array
+    {
+        return match ($gateway) {
+            'installments' => [
+                'این درگاه «آداپتور عمومی خرید قسطی» است: هر سرویس اعتباری که با REST کار کند (یا سرویس داخلی خودتان) با پر کردن چهار آدرس زیر وصل می‌شود.',
+                'مبلغ نقدی سبد با انتخاب این درگاه بر اساس «کارمزد» یا «پلن‌های اقساط» عوض می‌شود؛ مبلغ نهایی همیشه سمت سرور حساب می‌شود، نه در مرورگر.',
+                'پلن‌ها را به شکل 4:8%, 12:22% بنویسید (ماه:کارمزد). اگر پلن خالی باشد، «کارمزد» ثابت اعمال می‌شود. مقدار منفی یعنی تخفیف.',
+                'مشتری هیچ‌جا کارمزد را نمی‌بیند؛ فقط مبلغ نهایی روی کارت درگاه و در سربرگ فرم تغییر می‌کند.',
+            ],
+            'snapppay', 'digipay', 'tara' => [
+                'کارمزد و پلن‌ها همان‌جای «تغییر مبلغ سبد» را کنترل می‌کنند: با انتخاب این درگاه، مبلغ قابل پرداخت برای مشتری عوض می‌شود.',
+                'اگر می‌خواهید مبلغ سبد تغییری نکند، کارمزد را 0% بگذارید (پیش‌فرض همین است).',
+                'آدرس‌های پیش‌فرض بر اساس ساختار عمومی سرویس است؛ اگر پنل شما دامنه یا نسخهٔ دیگری داد، همان را در فیلدهای پیشرفته وارد کنید.',
+            ],
+            default => [],
+        };
     }
 
     /**

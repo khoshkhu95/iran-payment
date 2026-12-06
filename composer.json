@@ -30,7 +30,10 @@
         "installment",
         "installments",
         "bnpl",
-        "credit"
+        "credit",
+        "snapppay",
+        "digipay",
+        "tara"
     ],
     "authors": [
         {

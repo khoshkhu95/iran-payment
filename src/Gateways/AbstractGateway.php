@@ -161,6 +161,29 @@ abstract class AbstractGateway implements Gateway
     }
 
     /**
+     * استخراج اولین مقدار موجود از میان چند مسیر (با پشتیبانی نقطه‌ای: data.token).
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, string>  $paths
+     */
+    protected function pick(array $data, array $paths, mixed $default = null): mixed
+    {
+        foreach ($paths as $path) {
+            if ($path === '') {
+                continue;
+            }
+
+            $value = \Illuminate\Support\Arr::get($data, $path);
+
+            if ($value !== null && $value !== '') {
+                return $value;
+            }
+        }
+
+        return $default;
+    }
+
+    /**
      * استخراج اولین مقدار موجود از میان چند کلید احتمالی در داده‌های بازگشتی.
      *
      * @param  array<string, mixed>  $data

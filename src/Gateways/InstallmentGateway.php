@@ -2,7 +2,6 @@
 
 namespace Taha20\IranPayment\Gateways;
 
-use Illuminate\Support\Arr;
 use Taha20\IranPayment\Exceptions\ConfigurationException;
 use Taha20\IranPayment\Exceptions\GatewayRequestException;
 use Taha20\IranPayment\Models\Transaction;
@@ -33,13 +32,18 @@ class InstallmentGateway extends AbstractCreditGateway
 {
     public function purchase(Transaction $transaction): PaymentResponse
     {
+        $months = $this->selectedMonths($transaction);
+
+        // نام فیلد تعداد اقساط در APIهای مختلف متفاوت است
+        $monthsField = (string) $this->config('installments_field', 'installments');
+
         $payload = array_filter([
             'amount' => $this->amountFor($transaction),
             'order_id' => (string) $transaction->order_id,
             'callback_url' => $this->callbackUrl($transaction),
             'description' => $transaction->description,
             'mobile' => $transaction->mobile,
-            'installments' => $this->selectedMonths($transaction),
+            $monthsField => $months,
         ], static fn ($value) => $value !== null && $value !== '');
 
         $data = $this->postJson($this->require('create_url'), $payload, $this->headers());
@@ -81,7 +85,7 @@ class InstallmentGateway extends AbstractCreditGateway
         $verified = filter_var(
             $this->pick($data, ['success', 'verified', 'data.success', 'data.verified']),
             FILTER_VALIDATE_BOOLEAN
-        ) || in_array($status, ['ok', 'paid', 'success', 'successful', 'verified', 'approved'], true);
+        ) || in_array($status, $this->successValues(), true);
 
         $referenceField = (string) $this->config('reference_field', 'reference_id');
         $reference = $this->pick($data, [
@@ -118,22 +122,55 @@ class InstallmentGateway extends AbstractCreditGateway
     }
 
     /**
-     * هدرهای احراز هویت؛ اگر api_key تنظیم نشده باشد، هدر فرستاده نمی‌شود.
+     * هدرهای احراز هویت.
+     *
+     * auth_mode تعیین می‌کند کلید چگونه فرستاده شود:
+     *   auto (پیش‌فرض) => هم Bearer و هم X-Api-Key (سازگار با بیشتر سرویس‌ها)
+     *   bearer         => فقط Authorization: Bearer
+     *   api_key        => فقط X-Api-Key
+     *   none           => بدون هدر (وقتی احراز هویت در بدنه است)
      *
      * @return array<string, string>
      */
     protected function headers(): array
     {
         $key = (string) $this->config('api_key', '');
+        $mode = strtolower(trim((string) $this->config('auth_mode', 'auto')));
 
-        if ($key === '') {
+        if ($key === '' || $mode === 'none') {
             return [];
         }
 
-        return [
-            'Authorization' => 'Bearer '.$key,
-            'X-Api-Key' => $key,
-        ];
+        return match ($mode) {
+            'bearer' => ['Authorization' => 'Bearer '.$key],
+            'api_key' => ['X-Api-Key' => $key],
+            default => [
+                'Authorization' => 'Bearer '.$key,
+                'X-Api-Key' => $key,
+            ],
+        };
+    }
+
+    /**
+     * مقادیر status که یعنی «پرداخت موفق».
+     *
+     * با success_values می‌توان بازنویسی کرد (مثلاً «0,ok» برای درگاه‌هایی که
+     * کد عددی صفر یعنی موفقیت).
+     *
+     * @return array<int, string>
+     */
+    protected function successValues(): array
+    {
+        $configured = $this->config('success_values');
+
+        if (is_string($configured) && trim($configured) !== '') {
+            return array_values(array_filter(array_map(
+                static fn (string $value): string => strtolower(trim($value)),
+                preg_split('/[,،|]+/u', $configured) ?: []
+            ), static fn (string $value): bool => $value !== ''));
+        }
+
+        return ['ok', 'paid', 'success', 'successful', 'verified', 'approved'];
     }
 
     /**
@@ -148,28 +185,5 @@ class InstallmentGateway extends AbstractCreditGateway
         }
 
         return $base.(str_contains($base, '?') ? '&' : '?').http_build_query(['token' => $token]);
-    }
-
-    /**
-     * خواندن اولین مقدار موجود از میان چند مسیر (با پشتیبانی نقطه‌ای: data.token).
-     *
-     * @param  array<string, mixed>  $data
-     * @param  array<int, string>  $paths
-     */
-    protected function pick(array $data, array $paths, mixed $default = null): mixed
-    {
-        foreach ($paths as $path) {
-            if ($path === '') {
-                continue;
-            }
-
-            $value = Arr::get($data, $path);
-
-            if ($value !== null && $value !== '') {
-                return $value;
-            }
-        }
-
-        return $default;
     }
 }

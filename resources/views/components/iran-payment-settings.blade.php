@@ -220,6 +220,21 @@
             box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
         }
 
+        /* وقتی از طریق لنگر (#) درگاهی باز شده، فقط تب همان درگاه برجسته بماند */
+        .ipst:has(.ipst-panel:target) .ipst-tab.is-active {
+            background: transparent;
+            border-color: transparent;
+            box-shadow: none;
+        }
+
+        @foreach ($gateways as $anchorName => $anchorGateway)
+            .ipst:has(#ipst-panel-{{ $anchorName }}:target) .ipst-tab[href="#ipst-panel-{{ $anchorName }}"] {
+                background: var(--ipst-bg);
+                border-color: var(--ipst-border);
+                box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
+            }
+        @endforeach
+
         .ipst-tab:focus-visible {
             outline: 2px solid var(--ipst-brand);
             outline-offset: 1px;
@@ -276,11 +291,25 @@
 
         .ipst-panel {
             display: none;
+            scroll-margin-top: 16px;
         }
 
         .ipst-panel.is-active {
             display: block;
             animation: ipst-in .22s ease both;
+        }
+
+        /*
+        | لینک مستقیم به یک درگاه (#ipst-panel-xxx)
+        | این دو قاعده باعث می‌شوند تب‌ها حتی وقتی جاوااسکریپت اجرا نشود
+        | (مثلاً ناوبری SPA در Livewire/Inertia) هم کار کنند.
+        */
+        .ipst-panel:target {
+            display: block;
+        }
+
+        .ipst-panels:has(.ipst-panel:target) .ipst-panel.is-active:not(:target) {
+            display: none;
         }
 
         @keyframes ipst-in {
@@ -321,6 +350,36 @@
             align-items: center;
             gap: 8px;
             flex-wrap: wrap;
+        }
+
+        /* ---------- نکته‌های راهنما ---------- */
+
+        .ipst-notes {
+            margin: 0 0 16px;
+            padding: 11px 14px;
+            border: 1px solid color-mix(in srgb, var(--ipst-brand) 22%, var(--ipst-border));
+            border-radius: 11px;
+            background: color-mix(in srgb, var(--ipst-brand) 7%, var(--ipst-bg));
+            font-size: 11.5px;
+            line-height: 1.85;
+            color: color-mix(in srgb, var(--ipst-text) 84%, var(--ipst-muted));
+        }
+
+        .ipst-notes p {
+            position: relative;
+            margin: 0;
+            padding-inline-start: 14px;
+        }
+
+        .ipst-notes p + p {
+            margin-top: 4px;
+        }
+
+        .ipst-notes p::before {
+            content: "•";
+            position: absolute;
+            inset-inline-start: 2px;
+            color: var(--ipst-brand);
         }
 
         .ipst-badge {
@@ -566,6 +625,18 @@
             color: var(--ipst-muted);
             font-size: 12px;
             text-align: center;
+            line-height: 1.9;
+        }
+
+        .ipst-empty code {
+            padding: 1px 6px;
+            border-radius: 6px;
+            background: rgba(127, 127, 127, .16);
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 11px;
+            color: var(--ipst-text);
+            direction: ltr;
+            display: inline-block;
         }
 
         .ipst-missing {
@@ -719,6 +790,9 @@
     <form method="POST" action="{{ $actionUrl }}" data-ipst-form>
         @csrf
 
+        {{-- تب فعال را نگه می‌دارد تا بعد از خطای اعتبارسنجی همان درگاه باز بماند --}}
+        <input type="hidden" name="active_gateway" value="{{ $initialGateway }}" data-ipst-active>
+
         <div class="ipst-head">
             <div>
                 <h2 class="ipst-title">{{ $title }}</h2>
@@ -786,12 +860,28 @@
 
         @if (count($gateways) === 0)
             <div class="ipst-panels">
-                <div class="ipst-empty">هیچ درگاهی در config تعریف نشده است.</div>
+                @if (! empty($unknownGateways))
+                    <div class="ipst-empty">
+                        درگاهی با نام <code>{{ implode('، ', $unknownGateways) }}</code>
+                        در <code>config/iran-payment.php</code> تعریف نشده است.
+                        @if (! empty($knownGateways))
+                            <br>
+                            نام‌های معتبر:
+                            <code>{{ implode('، ', $knownGateways) }}</code>
+                        @endif
+                    </div>
+                @else
+                    <div class="ipst-empty">هیچ درگاهی در config تعریف نشده است.</div>
+                @endif
             </div>
         @else
             <div class="ipst-default">
                 <label for="ipst-default-gateway">درگاه پیش‌فرض</label>
                 <select id="ipst-default-gateway" name="default">
+                    @if (empty($defaultOptions))
+                        <option value="">— هیچ درگاهی فعال نیست —</option>
+                    @endif
+
                     @foreach ($defaultOptions as $optionName => $optionTitle)
                         <option value="{{ $optionName }}" @selected(old('default', $defaultGateway) === $optionName)>
                             {{ $optionTitle }}
@@ -804,13 +894,13 @@
                 <nav class="ipst-nav" role="tablist" aria-label="درگاه‌ها">
                     <div class="ipst-nav-inner">
                         @foreach ($gateways as $name => $gateway)
-                        <button
-                            type="button"
-                            class="ipst-tab @if ($loop->first) is-active @endif"
+                        <a
+                            @class(['ipst-tab', 'is-active' => $name === $initialGateway])
                             role="tab"
                             id="ipst-tab-{{ $name }}"
+                            href="#ipst-panel-{{ $name }}"
                             aria-controls="ipst-panel-{{ $name }}"
-                            aria-selected="{{ $loop->first ? 'true' : 'false' }}"
+                            aria-selected="{{ $name === $initialGateway ? 'true' : 'false' }}"
                             data-ipst-tab="{{ $name }}"
                         >
                             <span class="ipst-dot" style="--c: {{ $gateway['color'] }}"></span>
@@ -831,7 +921,7 @@
                                     <path d="M12 16h.01"></path>
                                 </svg>
                             @endif
-                        </button>
+                        </a>
                     @endforeach
                     </div>
                 </nav>
@@ -839,7 +929,7 @@
                 <div class="ipst-panels">
                     @foreach ($gateways as $name => $gateway)
                         <section
-                            class="ipst-panel @if ($loop->first) is-active @endif"
+                            @class(['ipst-panel', 'is-active' => $name === $initialGateway])
                             id="ipst-panel-{{ $name }}"
                             role="tabpanel"
                             aria-labelledby="ipst-tab-{{ $name }}"
@@ -874,6 +964,14 @@
                                     <span class="ipst-switch-label">فعال</span>
                                 </label>
                             </div>
+
+                            @if (! empty($gateway['notes']))
+                                <div class="ipst-notes">
+                                    @foreach ($gateway['notes'] as $note)
+                                        <p>{{ $note }}</p>
+                                    @endforeach
+                                </div>
+                            @endif
 
                             @if (empty($gateway['fields']))
                                 <div class="ipst-empty">این درگاه فیلد قابل تنظیمی ندارد.</div>
@@ -1039,6 +1137,22 @@
                         return;
                     }
 
+                    // تب‌ها لینک‌اند تا بدون JS هم کار کنند؛ وقتی JS هست،
+                    // فقط کلاس‌ها را عوض می‌کنیم و اجازه نمی‌دهیم صفحه
+                    // به سمت پنل بپرد (hash بدون اسکرول ثبت می‌شود).
+                    var isPlainClick = (event.button === undefined || event.button === 0)
+                        && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+
+                    if (tab.tagName === 'A' && isPlainClick) {
+                        event.preventDefault();
+
+                        try {
+                            history.replaceState(null, '', tab.getAttribute('href'));
+                        } catch (error) {
+                            // بعضی مرورگرها در file:// اجازه نمی‌دهند
+                        }
+                    }
+
                     root.querySelectorAll('[data-ipst-tab]').forEach(function (item) {
                         var active = item === tab;
                         item.classList.toggle('is-active', active);
@@ -1048,6 +1162,13 @@
                     root.querySelectorAll('[data-ipst-panel]').forEach(function (panel) {
                         panel.classList.toggle('is-active', panel.getAttribute('data-ipst-panel') === name);
                     });
+
+                    // تب فعال را در فرم ذخیره کن (برای بازگشت پس از خطا)
+                    var activeInput = root.querySelector('[data-ipst-active]');
+
+                    if (activeInput) {
+                        activeInput.value = name;
+                    }
 
                     return;
                 }

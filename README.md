@@ -268,18 +268,43 @@ IranPayment::pay(
 
 یا برای کل پروژه: `IRAN_PAYMENT_PRICING=false`.
 
-### افزودن درگاه اعتباری واقعی
+### درگاه‌های اعتباری آماده: اسنپ‌پی، دیجی‌پی، تارا
+
+سه درایور آماده داخل پکیج است و فقط با config فعال می‌شوند:
+
+| درگاه | کلید | احراز هویت | نکته |
+|---|---|---|---|
+| اسنپ‌پی | `snapppay` | OAuth (Basic + client_credentials) | مبلغ به ریال |
+| دیجی‌پی | `digipay` | OAuth (client_id/secret در بدنه) | نیاز به `provider_id`، بازگشت وجه دارد |
+| تارا | `tara` | کلید API | آدرس‌ها را از قرارداد تارا وارد کنید |
+
+```dotenv
+SNAPPPAY_ENABLED=true
+SNAPPPAY_CLIENT_ID=…
+SNAPPPAY_CLIENT_SECRET=…
+
+DIGIPAY_ENABLED=true
+DIGIPAY_CLIENT_ID=…
+DIGIPAY_CLIENT_SECRET=…
+DIGIPAY_PROVIDER_ID=…
+```
+
+هر سه از همان `pricing` / `plans` / `limits` استفاده می‌کنند؛ پیش‌فرض کارمزدشان
+`0%` است (چون معمولاً پذیرنده کارمزد را می‌دهد). اگر می‌خواهید مبلغ سبد با
+انتخاب این درگاه بیشتر شود، فقط `pricing` را عوض کنید.
+
+### آداپتور عمومی و سرویس اختصاصی
 
 درایور `installments` یک آداپتور REST است (ایجاد سفارش → هدایت → تأیید) که
 با `create_url` / `verify_url` / `api_key` به هر سرویس اعتباری وصل می‌شود.
-اگر API درگاه شما (اسنپ‌پی، دیجی‌پی، سرویس اعتباری داخلی و …) نام فیلدهای
-متفاوتی دارد، `token_field`، `redirect_field`، `status_field` و
-`reference_field` را در config همان درگاه ست کنید؛ و اگر ساختارش کاملاً
-فرق داشت، از `AbstractCreditGateway` ارث‌بری کنید و فقط `purchase()` و
-`verify()` را بنویسید — بقیهٔ کارها (پلن‌ها، متادیتا، انتخاب اقساط) آماده است.
+اگر API درگاه شما نام فیلدهای متفاوتی دارد، `token_field`، `redirect_field`،
+`status_field` و `reference_field` را در config همان درگاه ست کنید؛ و اگر
+ساختارش کاملاً فرق داشت، از `AbstractCreditGateway` ارث‌بری کنید و فقط
+`purchase()` و `verify()` را بنویسید — بقیهٔ کارها (پلن‌ها، متادیتا، انتخاب
+اقساط) آماده است.
 
 ```php
-class SnappPayGateway extends AbstractCreditGateway
+class MyCreditGateway extends AbstractCreditGateway
 {
     public function purchase(Transaction $transaction): PaymentResponse
     {
@@ -294,6 +319,10 @@ class SnappPayGateway extends AbstractCreditGateway
     }
 }
 ```
+
+> **راهنمای کامل:** [docs/CREDIT-GATEWAY.md](docs/CREDIT-GATEWAY.md) — مفهوم
+> مبلغ نقدی/نهایی، همهٔ کلیدهای تنظیمات، جریان فنی، اتصال هر سه درگاه،
+> عیب‌یابی و چک‌لیست راه‌اندازی.
 
 ---
 
@@ -330,9 +359,30 @@ class SnappPayGateway extends AbstractCreditGateway
 | `only` | array | فقط این درگاه‌ها در فرم باشند |
 | `action` | string | آدرس مقصد فرم؛ پیش‌فرض روت آمادهٔ پکیج |
 | `values` | array | مقادیر جایگزین برای پیش‌پر کردن (اگر خودتان ذخیره می‌کنید) |
+| `active` | string | نام درگاهی که تبش باز شود؛ پیش‌فرض: پارامتر `?gateway=` |
 | `theme` | `auto` \| `light` \| `dark` | تم |
 | `title` | string | عنوان فرم |
 | `show-advanced` | bool | نمایش فیلدهای پیشرفته (آدرس‌های endpoint) — پیش‌فرض `true` |
+
+### تب‌ها و لینک مستقیم به هر درگاه
+
+نام هر درگاه در ستون کناری یک **لینک واقعی** به `#ipst-panel-{name}` است. بنابراین:
+
+- کلیک روی نام درگاه حتی اگر جاوااسکریپت اجرا نشود (ناوبری SPA در
+  Livewire/Inertia/Turbo) همان پنل را باز می‌کند.
+- می‌توانید از هر جای پنل، لینک مستقیم به تنظیمات یک درگاه بسازید:
+
+```blade
+<a href="{{ route('admin.payments.settings') }}?gateway=snapppay">تنظیمات اسنپ‌پی</a>
+
+{{-- یا با پراپ active --}}
+<x-iran-payment-settings :active="'digipay'" />
+```
+
+- تب فعال در فیلد `active_gateway` ذخیره می‌شود، پس اگر اعتبارسنجی خطا داد و
+  صفحه برگشت، همان درگاه باز می‌ماند.
+- اگر با `:only` نامی بدهید که در config نیست، به‌جای صفحهٔ خالی پیام
+  «درگاهی با نام … تعریف نشده» و لیست نام‌های معتبر نمایش داده می‌شود.
 
 ### محل ذخیرهٔ تنظیمات
 
@@ -485,7 +535,10 @@ Event::listen(PaymentSucceeded::class, MarkOrderAsPaid::class);
 | `saman` | سامان (سپ) | مستقیم | REST + SOAP |
 | `parsian` | پارسیان | مستقیم | SOAP |
 | `pasargad` | پاسارگاد | مستقیم | RSA |
-| `installments` | خرید اقساطی (اعتباری) | اعتباری | REST (آدرس قابل تنظیم) |
+| `installments` | خرید اقساطی (آداپتور عمومی) | اعتباری | REST (آدرس قابل تنظیم) |
+| `snapppay` | اسنپ‌پی | اعتباری | REST + OAuth |
+| `digipay` | دیجی‌پی | اعتباری | REST + OAuth |
+| `tara` | تارا | اعتباری | REST (آدرس قابل تنظیم) |
 | `fake` | درگاه آزمایشی | — | محلی |
 
 > درگاه‌های بانکی مستقیم به کلید/ترمینال واقعی نیاز دارند. قبل از استفادهٔ

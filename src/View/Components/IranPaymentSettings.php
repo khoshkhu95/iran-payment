@@ -47,9 +47,24 @@ class IranPaymentSettings extends Component
 
     public bool $showAdvanced;
 
+    /** درگاهی که هنگام باز شدن فرم انتخاب می‌شود (تب فعال) */
+    public ?string $initialGateway = null;
+
+    /**
+     * نام‌هایی که در only خواسته شده‌اند ولی در config وجود ندارند.
+     * برای اینکه وقتی لینک یک درگاه اشتباه است، صفحه خالی نماند.
+     *
+     * @var array<int, string>
+     */
+    public array $unknownGateways = [];
+
+    /** نام همهٔ درگاه‌های تعریف‌شده در config (برای پیام راهنما) */
+    public array $knownGateways = [];
+
     /**
      * @param  array<int, string>|null  $only  فقط این درگاه‌ها نمایش داده شوند
      * @param  array<string, array<string, mixed>>|null  $values  مقادیر جایگزین برای پیش‌پر کردن فرم
+     * @param  string|null  $active  نام درگاهی که تب آن باز شود (پیش‌فرض: query string با نام gateway)
      */
     public function __construct(
         GatewaySettings $settings,
@@ -60,6 +75,7 @@ class IranPaymentSettings extends Component
         ?string $theme = null,
         ?string $title = null,
         bool|string|null $showAdvanced = null,
+        ?string $active = null,
     ) {
         $this->storeAvailable = $settings->store()->isAvailable();
         $this->storeDriver = (string) config('iran-payment.settings.store', 'database');
@@ -70,8 +86,14 @@ class IranPaymentSettings extends Component
             : filter_var($showAdvanced, FILTER_VALIDATE_BOOLEAN);
 
         $schema = $settings->schema();
+        $allGateways = (array) config('iran-payment.gateways', []);
+        $this->knownGateways = array_values(array_map('strval', array_keys($allGateways)));
 
-        foreach ((array) config('iran-payment.gateways', []) as $name => $gatewayConfig) {
+        if ($only !== null && $only !== []) {
+            $this->unknownGateways = array_values(array_diff($only, array_keys($allGateways)));
+        }
+
+        foreach ($allGateways as $name => $gatewayConfig) {
             if (! is_array($gatewayConfig)) {
                 continue;
             }
@@ -95,6 +117,7 @@ class IranPaymentSettings extends Component
                 'sandbox' => filter_var($effective['sandbox'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'configured' => $settings->isConfigured((string) $name, $gatewayConfig),
                 'missing' => $settings->missingFields((string) $name, $gatewayConfig),
+                'notes' => $schema->notesFor((string) $name),
                 'fields' => $this->buildFields((string) $name, $schema->fieldsFor((string) $name, $gatewayConfig), $effective),
             ];
         }
@@ -107,7 +130,73 @@ class IranPaymentSettings extends Component
 
         $this->defaultGateway = $settings->for('_global')['default'] ?? $manager->resolveDefault();
 
+        $this->initialGateway = $this->resolveInitialGateway(
+            $active ?: $this->requestedGateway() ?: $this->oldGateway()
+        );
+
         $this->actionUrl = $action ?: $this->resolveActionUrl();
+    }
+
+    /**
+     * نام درگاه درخواستی از query string (مثل ?gateway=snapppay) یا hash.
+     * با این کار می‌توان از هر جای پنل، لینک مستقیم به تنظیمات یک درگاه ساخت.
+     */
+    protected function requestedGateway(): ?string
+    {
+        try {
+            $value = request()->query('gateway');
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * درگاهی که کاربر پیش از ارسال نامعتبر فرم باز کرده بود (بازگشت از
+     * خطای اعتبارسنجی نباید تب را به حالت اول برگرداند).
+     */
+    protected function oldGateway(): ?string
+    {
+        try {
+            $value = old('active_gateway');
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * انتخاب تب اولیه: درگاه درخواستی، وگرنه اولین درگاه فعال، وگرنه اولین درگاه.
+     */
+    protected function resolveInitialGateway(?string $requested): ?string
+    {
+        if ($requested !== null && isset($this->gateways[$requested])) {
+            return $requested;
+        }
+
+        foreach ($this->gateways as $name => $gateway) {
+            if ($gateway['enabled']) {
+                return (string) $name;
+            }
+        }
+
+        $first = array_key_first($this->gateways);
+
+        return $first !== null ? (string) $first : null;
     }
 
     /**
