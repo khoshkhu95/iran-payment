@@ -4,7 +4,7 @@
 قالب بر اساس [Keep a Changelog](https://keepachangelog.com/fa/1.1.0/) و
 نسخه‌گذاری بر اساس [Semantic Versioning](https://semver.org/lang/fa/).
 
-## [Unreleased]
+## [1.5.0] - 2026-12-28
 
 ### افزوده شد
 
@@ -164,6 +164,7 @@
 - پشتیبانی از بازگشت وجه در درگاه‌های ملت و درگاه آزمایشی.
 - مستندات معماری در `docs/ARCHITECTURE.md`.
 
+[1.5.0]: https://github.com/khoshkhu95/iran-payment/releases/tag/v1.5.0
 [1.4.0]: https://github.com/khoshkhu95/iran-payment/releases/tag/v1.4.0
 [1.3.0]: https://github.com/khoshkhu95/iran-payment/releases/tag/v1.3.0
 [1.2.1]: https://github.com/khoshkhu95/iran-payment/releases/tag/v1.2.1
