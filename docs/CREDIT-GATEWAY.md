@@ -242,15 +242,16 @@ INSTALLMENTS_API_KEY=xxxxx
 'installments_field' => 'installment_count',
 ```
 
-### ۶-۳. سه درگاه آماده
+### ۶-۳. چهار درگاه آماده
 
-برای این سه، درایور اختصاصی داخل پکیج هست و لازم نیست چیزی بنویسید:
+برای این چهار درگاه، درایور اختصاصی داخل پکیج هست و لازم نیست چیزی بنویسید:
 
 | درگاه | کلید config | احراز هویت | نکته |
 |---|---|---|---|
 | اسنپ‌پی | `snapppay` | OAuth با Basic + client_credentials | مبلغ به **ریال** |
 | دیجی‌پی | `digipay` | OAuth با client_id/secret در بدنه | نیاز به `provider_id`؛ بازگشت وجه دارد |
 | تارا | `tara` | کلید API (قابل تغییر) | آدرس‌ها را از قرارداد تارا وارد کنید |
+| رفاه ویژه بازنشستگان | `refah` | OAuth + هدر `apikey` (بتا) | صفحهٔ OTP داخل پکیج؛ `national_code` در meta |
 
 نمونهٔ اسنپ‌پی:
 
@@ -287,7 +288,105 @@ TARA_SUCCESS_VALUES="0,ok"
 > اگر حساب شما روی دامنه یا نسخهٔ دیگری صادر شده، همان را در فیلدهای پیشرفتهٔ
 > پنل تنظیمات وارد کنید؛ نیازی به تغییر کد نیست.
 
-### ۶-۴. اگر API اصلاً شبیه این نیست
+### ۶-۴. درگاه رفاه ویژه بازنشستگان (بستر تأمین اعتبار «بتا»)
+
+این درگاه با بقیه فرق دارد: **صفحهٔ پرداخت ندارد**. سرویس بتا بانک رفاه
+(`https://api.rb24.ir`) یک API خالص است که فروش اقساطی را با رمز یکبارمصرف
+مشتری ثبت می‌کند. درایور `RefahGateway` کل این جریان را داخل پکیج پیاده کرده:
+
+```
+Payment + meta.national_code
+        │
+        ▼
+۱) POST /beta/1.0/credit/{nationalCode}/inquiry   ← استعلام اعتبار و موبایل مشتری
+        │  (اگر check_credit روشن باشد، اعتبار با مبلغ مقایسه می‌شود)
+        ▼
+۲) POST /beta/1.0/credit/{nationalCode}/request   ← بانک OTP را پیامک می‌کند
+        │
+        ▼
+صفحهٔ ورود رمز (ویو otp.blade.php) با مبلغ، تعداد اقساط و موبایل ماسک‌شده
+        │  فرم به /iran-payment/callback/refah/{uuid} با POST می‌رود
+        ▼
+۳) POST /beta/1.0/credit/{nationalCode}/consume   ← otp + requestId + همان اطلاعات مرحلهٔ ۲
+        │  پاسخ: شناسهٔ فروش (data)
+        ▼
+تراکنش Paid با reference = شناسهٔ فروش  +  رویداد PaymentSucceeded
+```
+
+**تنظیمات لازم:**
+
+```dotenv
+REFAH_ENABLED=true
+REFAH_CLIENT_ID=…            # client_id صادرشده در سامانهٔ بتا
+REFAH_CLIENT_SECRET=…        # client_secret
+REFAH_API_KEY=…              # API-KEY سامانهٔ بتا (هدر apikey)
+REFAH_PRICING=0%
+REFAH_PLANS="6:0%, 12:0%, 24:0%, 36:0%"
+```
+
+**کد ملی مشتری:** برای همهٔ مراحل لازم است و باید در `meta` پرداخت قرار بگیرد:
+
+```php
+use Taha20\IranPayment\Facades\IranPayment;
+use Taha20\IranPayment\Support\Payment;
+
+$response = IranPayment::pay(
+    Payment::make(10_000_000, 'ORD-1042', 'IRR')
+        ->withMeta(['national_code' => '0012345678']),
+    'refah'
+);
+
+// پاسخ از نوع html است: صفحهٔ ورود رمز یکبارمصرف
+return response($response->html);
+```
+
+در کامپوننت:
+
+```blade
+<x-iran-payment
+    :amount="10000000"
+    order-id="ORD-1042"
+    :meta="['national_code' => $user->national_code]"
+/>
+```
+
+**نکات مهم جریان:**
+
+- رمز یکبارمصرف **۲ دقیقه** اعتبار دارد و تا وقتی معتبر است امکان ارسال مجدد
+  وجود ندارد (خطای `4444`). اگر رمز منقضی یا اشتباه شد (`4446`)، تراکنش ناموفق
+  می‌شود و مشتری باید پرداخت را از ابتدا شروع کند.
+- رمز به **اطلاعات ورودی حساس** است؛ به همین دلیل در مرحلهٔ `consume` دقیقاً
+  همان `title`، `amount`، `numberOfInstallments` و ماه شروع مرحلهٔ `request`
+  فرستاده می‌شود (متد `salePayload()`).
+- `requestId` یک UUID است که پکیج می‌سازد، در ستون `reference` تراکنش ذخیره
+  می‌شود و برای استعلام فروش (`GET /order/{requestId}`) قابل استفاده است.
+- **ماه شروع اقساط:** اگر `start_date_year_month` خالی باشد، پکیج اولین ماه مجاز
+  را از سرویس `GET /beta/1.0/date/validate` می‌گیرد و ۶ ساعت کش می‌کند. می‌توانید
+  مقدار ثابت (مثل `1402/01`) در config بگذارید.
+- **واحد مبلغ:** پیش‌فرض `rial` است؛ اگر قرارداد شما تومان است
+  `REFAH_AMOUNT_UNIT=toman` بگذارید.
+- **بازگشت وجه:** معادل `DELETE /beta/1.0/order/{id}/delete` (حذف کامل فروش) است
+  و فقط تا وقتی ممکن است که هیچ قسطی پردازش نشده باشد (خطای `4464`). بازگشت وجه
+  جزئی پشتیبانی نمی‌شود.
+- خطاهای عددی بتا (مثل `4453` مشتری اعتبار ندارد، `4461` مبلغ بیشتر از اعتبار،
+  `4473` پذیرنده غیرفعال) به پیام فارسی ترجمه می‌شوند.
+
+**سرویس‌های تکمیلی بتا:** روی نمونهٔ درایور در دسترس‌اند:
+
+```php
+$gateway = IranPayment::gateway('refah');
+
+$credit  = $gateway->inquiry('0012345678');            // credit, cellphone, ...
+$months  = $gateway->validStartMonths();               // ['1402/01' => '1402 - فروردین', ...]
+$orders  = $gateway->orders('1402/01');                // لیست فروش‌های ماه
+$parts   = $gateway->installments(22401);              // جدول اقساط یک فروش
+$order   = $gateway->orderByRequestId($requestId);     // استعلام با شناسهٔ یکتا
+$gateway->deleteInstallment(22401, 1);                 // حذف یک قسط پردازش‌نشده
+$gateway->requestEditSale(22401, [...]);               // درخواست ویرایش (پیامک OTP)
+$gateway->editSale(22401, [..., 'otp' => '123456']);   // ویرایش نهایی
+```
+
+### ۶-۵. اگر API اصلاً شبیه این نیست
 
 از `AbstractCreditGateway` ارث‌بری کنید و فقط `purchase()` و `verify()` را
 بنویسید؛ پلن‌ها، قیمت‌گذاری، متادیتا و انتخاب اقساط آماده‌اند:
@@ -435,7 +534,7 @@ IRAN_PAYMENT_LOG=true
 نه. اعتبارسنجی و پرداخت اقساط کار سرویس مقابل است؛ این درگاه فقط وصل می‌شود.
 
 **می‌شود چند درگاه اعتباری همزمان داشت؟**
-بله. هر تعداد بلاک در `gateways` بسازید (مثل `snapppay`، `digipay`، `tara`) و
+بله. هر تعداد بلاک در `gateways` بسازید (مثل `snapppay`، `digipay`، `tara`، `refah`) و
 برای هرکدام `pricing`/`plans` جدا بگذارید. کامپوننت همه را نشان می‌دهد و مبلغ
 هرکدام مستقل است.
 

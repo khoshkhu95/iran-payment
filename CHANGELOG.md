@@ -6,6 +6,29 @@
 
 ## [Unreleased]
 
+### افزوده شد
+
+- درایور اعتباری **بانک رفاه — ویژهٔ بازنشستگان** (`refah`) بر پایهٔ مستندات
+  بستر تأمین اعتبار «بتا» (`BetaApiDoc`، بازنگری ۳.۱):
+  - احراز هویت OAuth2 (`/connect/token`) با `client_id`/`client_secret` در بدنهٔ
+    فرم و هدرهای `Authorization: Bearer`، `apikey` و `TerminalName`.
+  - جریان کامل: استعلام اعتبار (`inquiry`) → ارسال رمز یکبارمصرف (`request`) →
+    صفحهٔ ورود رمز داخل پکیج (`resources/views/otp.blade.php`) → مصرف اعتبار
+    (`consume`) و ثبت فروش با شناسهٔ فروش به‌عنوان `reference`.
+  - کد ملی مشتری از `meta` تراکنش (`national_code`) خوانده می‌شود؛ پراپ `meta`
+    به کامپوننت `<x-iran-payment />` اضافه شد.
+  - بررسی اعتبار مشتری قبل از ارسال پیامک (`check_credit`)، انتخاب خودکار ماه
+    شروع اقساط از سرویس `date/validate` (با کش) یا مقدار `start_date_year_month`.
+  - ترجمهٔ کدهای خطای بتا (۴۴xx/۴۷xx) به پیام فارسی.
+  - بازگشت وجه با حذف کامل فروش (`DELETE /order/{id}/delete`)؛ بازگشت جزئی
+    پشتیبانی نمی‌شود.
+  - متدهای عمومی سرویس‌های تکمیلی: `inquiry`، `validStartMonths`، `orders`،
+    `installments`، `orderByRequestId`، `deleteOrder`، `deleteInstallment`،
+    `requestEditSale` و `editSale`.
+  - پشتیبانی `PUT`/`DELETE` در `AbstractGateway` (`putJson`/`deleteJson`).
+  - فیلدها و نکته‌های راهنمای `refah` در فرم تنظیمات (`GatewaySchema`).
+  - ۱۱ تست جدید (مجموع: ۹۸ تست / ۳۲۳ اِسِرشن).
+
 ## [1.4.0] - 2026-12-06
 
 ### افزوده شد

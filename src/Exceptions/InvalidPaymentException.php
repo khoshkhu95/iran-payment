@@ -41,4 +41,50 @@ class InvalidPaymentException extends IranPaymentException
 
         return $exception;
     }
+
+    /**
+     * درگاه به کد ملی مشتری نیاز دارد ولی در meta تراکنش نبوده است.
+     */
+    public static function nationalCodeMissing(): self
+    {
+        $exception = new self(
+            "کد ملی مشتری مشخص نشده است؛ آن را در meta پرداخت قرار دهید: Payment::make(...)->withMeta(['national_code' => '0012345678'])"
+        );
+        $exception->userMessage = 'کد ملی مشتری برای این درگاه مشخص نشده است.';
+
+        return $exception;
+    }
+
+    public static function invalidNationalCode(): self
+    {
+        $exception = new self('کد ملی مشتری باید ۱۰ رقم باشد.');
+        $exception->userMessage = 'کد ملی مشتری معتبر نیست.';
+
+        return $exception;
+    }
+
+    public static function invalidYearMonth(string $value): self
+    {
+        $exception = new self(sprintf('فرمت سال و ماه نامعتبر است (%s)؛ قالب درست YYYYMM یا YYYY/MM است.', $value));
+        $exception->userMessage = 'فرمت سال و ماه نامعتبر است.';
+
+        return $exception;
+    }
+
+    public static function invalidIdentifier(string $label = 'شناسه'): self
+    {
+        $message = sprintf('%s نامعتبر است.', $label);
+        $exception = new self($message);
+        $exception->userMessage = $message;
+
+        return $exception;
+    }
+
+    public static function missingOtp(): self
+    {
+        $exception = new self('رمز یکبارمصرف (otp) ارسال نشده است.');
+        $exception->userMessage = 'رمز یکبارمصرف وارد نشده است.';
+
+        return $exception;
+    }
 }

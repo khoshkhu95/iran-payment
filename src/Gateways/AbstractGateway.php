@@ -258,6 +258,26 @@ abstract class AbstractGateway implements Gateway
     /**
      * @param  array<string, mixed>  $payload
      * @param  array<string, string>  $headers
+     * @return array<string, mixed>
+     */
+    protected function putJson(string $url, array $payload, array $headers = []): array
+    {
+        return $this->decode($this->send('put', $url, $payload, $headers));
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $headers
+     * @return array<string, mixed>
+     */
+    protected function deleteJson(string $url, array $payload = [], array $headers = []): array
+    {
+        return $this->decode($this->send('delete', $url, $payload, $headers));
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $headers
      */
     protected function send(string $method, string $url, array $payload, array $headers = []): Response
     {
@@ -271,6 +291,8 @@ abstract class AbstractGateway implements Gateway
             $response = match ($method) {
                 'get' => $client->get($url, $payload),
                 'asForm' => $client->asForm()->post($url, $payload),
+                'put' => $client->asJson()->put($url, $payload),
+                'delete' => $client->asJson()->delete($url, $payload),
                 default => $client->asJson()->post($url, $payload),
             };
         } catch (ConnectionException $e) {

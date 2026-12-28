@@ -33,7 +33,10 @@
         "credit",
         "snapppay",
         "digipay",
-        "tara"
+        "tara",
+        "refah",
+        "bank-refah",
+        "beta"
     ],
     "authors": [
         {

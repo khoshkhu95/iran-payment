@@ -11,6 +11,7 @@ use Taha20\IranPayment\Gateways\PasargadGateway;
 use Taha20\IranPayment\Gateways\PayIrGateway;
 use Taha20\IranPayment\Gateways\PayPingGateway;
 use Taha20\IranPayment\Gateways\PayStarGateway;
+use Taha20\IranPayment\Gateways\RefahGateway;
 use Taha20\IranPayment\Gateways\SadadGateway;
 use Taha20\IranPayment\Gateways\SamanGateway;
 use Taha20\IranPayment\Gateways\SnappPayGateway;
@@ -456,7 +457,7 @@ return [
 
         /*
         |--------------------------------------------------------------------------
-        | درگاه‌های اعتباری آماده: اسنپ‌پی، دیجی‌پی، تارا
+        | درگاه‌های اعتباری آماده: اسنپ‌پی، دیجی‌پی، تارا، رفاه (بتا)
         |--------------------------------------------------------------------------
         | هر سه از همان موتور قیمت‌گذاری بالا استفاده می‌کنند: مبلغ نقدی سبد با
         | درصد یا مبلغ ثابتِ هر درگاه عوض می‌شود و مبلغ نهایی سمت سرور محاسبه
@@ -565,6 +566,59 @@ return [
 
             // اگر تارا کد عددی برمی‌گرداند (۰ = موفق)
             'success_values' => env('TARA_SUCCESS_VALUES', '0,ok,success,paid'),
+        ],
+
+        /*
+        | درگاه اعتباری بانک رفاه — ویژهٔ بازنشستگان (بستر تأمین اعتبار «بتا»)
+        |
+        | این درگاه صفحهٔ پرداخت ندارد و API محور است: پس از استعلام اعتبار،
+        | بانک یک رمز یکبارمصرف (OTP) به موبایل مشتری پیامک می‌کند و پکیج
+        | صفحهٔ ورود رمز را نشان می‌دهد. کد ملی مشتری باید در meta پرداخت باشد:
+        |   Payment::make(...)->withMeta(['national_code' => '0012345678'])
+        */
+        'refah' => [
+            'driver' => RefahGateway::class,
+            'type' => 'credit',
+            'enabled' => env('REFAH_ENABLED', false),
+            'title' => 'رفاه ویژه بازنشستگان',
+            'description' => 'خرید اعتباری کالا با بستر تأمین اعتبار بانک رفاه (بتا)',
+            'logo' => null,
+            'color' => '#0B5FA5',
+
+            'pricing' => env('REFAH_PRICING', '0%'),
+            'plans' => env('REFAH_PLANS', '6:0%, 12:0%, 18:0%, 24:0%, 36:0%'),
+            'default_plan' => 12,
+            'limits' => [
+                'min' => 100000,
+                'max' => 200000000,
+                'unit' => 'toman',
+            ],
+
+            // مبلغ در سامانهٔ بتا به ریال است
+            'amount_unit' => env('REFAH_AMOUNT_UNIT', 'rial'),
+
+            // احراز هویت: OAuth2 با client_id/client_secret در بدنهٔ فرم
+            'token_url' => env('REFAH_TOKEN_URL', 'https://api.rb24.ir/connect/token'),
+            'token_auth' => 'body',
+            'grant_type' => env('REFAH_GRANT_TYPE', 'client_credentials'),
+            'client_id' => env('REFAH_CLIENT_ID'),
+            'client_secret' => env('REFAH_CLIENT_SECRET'),
+            // API-KEY دریافتی از سامانهٔ بتا (هدر apikey)
+            'api_key' => env('REFAH_API_KEY'),
+
+            // آدرس پایهٔ سرویس‌های بتا (مسیرها: /beta/1.0/...)
+            'base_url' => env('REFAH_BASE_URL', 'https://api.rb24.ir'),
+
+            // عنوان فروش اقساطی که در سامانهٔ بتا ثبت می‌شود
+            'sale_title' => env('REFAH_SALE_TITLE', 'خرید کالا'),
+
+            // ماه شروع اقساط (مثل 1402/01)؛ خالی = اولین ماه مجاز از سرویس بانک
+            'start_date_year_month' => env('REFAH_START_DATE_YEAR_MONTH'),
+            // تاریخ شروع برداشت اقساط (اختیاری)
+            'start_date' => env('REFAH_START_DATE'),
+
+            // قبل از ارسال پیامک، اعتبار مشتری استعلام و با مبلغ مقایسه شود
+            'check_credit' => env('REFAH_CHECK_CREDIT', true),
         ],
 
         /*

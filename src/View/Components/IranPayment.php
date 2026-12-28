@@ -78,6 +78,7 @@ class IranPayment extends Component
      * @param  int|null  $installments  تعداد اقساط پیش‌فرض (برای درگاه‌های اعتباری)
      * @param  array<int, string>|null  $only  محدود کردن لیست درگاه‌ها
      * @param  array<int, string>|null  $exclude  حذف درگاه‌های خاص از لیست
+     * @param  array<string, mixed>|null  $meta  دادهٔ اضافی برای درگاه (مثل national_code برای رفاه)
      */
     public function __construct(
         PaymentManager $manager,
@@ -99,6 +100,7 @@ class IranPayment extends Component
         ?bool $showAmount = null,
         ?string $note = null,
         public ?int $installments = null,
+        public ?array $meta = null,
     ) {
         $this->amountInRial = Amount::toRial($amount, $unit);
 
@@ -240,6 +242,7 @@ class IranPayment extends Component
             'payable_id' => $this->payable?->getKey(),
             'gateway' => $this->gateway,
             'months' => $this->installments,
+            'meta' => $this->meta,
         ]);
     }
 
